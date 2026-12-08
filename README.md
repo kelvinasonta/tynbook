@@ -35,19 +35,11 @@ Create a `.env` file in the project root (used by `docker-compose.yml` to initia
 ```env
 DB_DATABASE=tynbook
 DB_USERNAME=tynbook_user
-DB_PASSWORD=tynbook123
-DB_ROOT_PASSWORD=root_secret_password
+DB_PASSWORD=your_db_password
+DB_ROOT_PASSWORD=your_root_password
 ```
 
-Ensure `backend/.env` has matching database credentials (`docker-compose.yml` sets `DB_HOST=db` automatically):
-
-```env
-DB_CONNECTION=mysql
-DB_PORT=3306
-DB_DATABASE=tynbook
-DB_USERNAME=tynbook_user
-DB_PASSWORD=tynbook123
-```
+Copy `backend/.env.example` to `backend/.env` and ensure `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` match the root `.env` (`docker-compose.yml` sets `DB_HOST=db` automatically).
 
 ### 2. Build and start containers
 
@@ -62,10 +54,8 @@ docker compose up -d --build
 Tynbook provisions a separate MySQL database per tenant. Grant `tynbook_user` permission to create and manage tenant databases:
 
 ```bash
-docker compose exec db mysql -uroot -proot_secret_password -e "GRANT ALL PRIVILEGES ON *.* TO 'tynbook_user'@'%' WITH GRANT OPTION; FLUSH PRIVILEGES;"
+docker compose exec db mysql -uroot -p<your_root_password> -e "GRANT ALL PRIVILEGES ON *.* TO 'tynbook_user'@'%' WITH GRANT OPTION; FLUSH PRIVILEGES;"
 ```
-
-*(Replace `root_secret_password` with your `DB_ROOT_PASSWORD` from the root `.env`.)*
 
 ### 4. Seed the database
 
