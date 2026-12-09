@@ -60,7 +60,17 @@ jobs:
       - name: Verify Laravel application & /api/version endpoint
         run: |
           docker compose exec -T backend php artisan about
-          curl -fsS http://localhost/api/version | grep -q '"version"'
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost/api/version | grep -q '"version"'; then
+              echo "Version endpoint verified!"
+              exit 0
+            fi
+            echo "Waiting for backend Nginx/API ($i/20)..."
+            sleep 3
+          done
+          echo "Timed out waiting for /api/version"
+          docker compose logs backend frontend
+          exit 1
 
       - name: Tear down test containers
         if: always()
