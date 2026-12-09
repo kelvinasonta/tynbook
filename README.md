@@ -2,7 +2,13 @@
 
 A containerized three-tier web application built with **React**, **Laravel**, and **MySQL 8.0**, orchestrated via Docker Compose with multi-stage builds, private network isolation, and single-domain reverse proxying.
 
-> **Architecture Blueprint:** See [PHASE0_DESIGN.md](./PHASE0_DESIGN.md) for detailed system topology, container design trade-offs, and security boundaries.
+> **Architecture Blueprint:** See [PHASE0_DESIGN.md](./PHASE0_DESIGN.md) for detailed system topology, container design trade-offs, versioning/rollback strategy, and secrets plan.  
+> **Incident Report:** See [INCIDENT_REPORT.md](./INCIDENT_REPORT.md) for the documented deployment failure, investigation trail, fix, and design reflection.
+
+### Live Deployment & Tested Rollback Proof
+* **Live App (`http://129.121.94.117/`):** ![Live App](screenshots/05-live-app-browser.png)
+* **Live Version Endpoint (`http://129.121.94.117/api/version`):** ![Live API Version](screenshots/06-live-api-version-browser.png)
+* **Tested Rollback (`v1.0.2` → `05bfa3a` via `scripts/rollback.sh`):** ![Rollback Tested](screenshots/04-rollback-tested.png)
 
 ---
 
