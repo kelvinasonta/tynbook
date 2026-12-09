@@ -26,7 +26,4 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
-Dockerfile
-.dockerignore
 .editorconfig
-/docker
