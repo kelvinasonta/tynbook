@@ -120,6 +120,7 @@ jobs:
 
       - name: Copy updated docker-compose.yml to VM
         run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}" "mkdir -p /opt/tynbook"
           scp -i ~/.ssh/deploy_key docker-compose.yml "${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}:/opt/tynbook/docker-compose.yml"
 
       - name: Deploy new image tag on VM via SSH

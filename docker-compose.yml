@@ -34,6 +34,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
+      APP_VERSION: ${IMAGE_TAG}
       DB_CONNECTION: mysql
       DB_HOST: db
       DB_PORT: 3306

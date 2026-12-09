@@ -43,6 +43,15 @@ use Illuminate\Support\Facades\Route;
 
 // Public Auth & Customer OAuth callback moved to Modules/Auth & Modules/Customers
 
+// Public health & version endpoint (for deployment verification)
+Route::get('/version', function () {
+    return response()->json([
+        'app' => config('app.name'),
+        'version' => env('APP_VERSION', 'unknown'),
+        'env' => config('app.env'),
+    ]);
+});
+
 // Public CMS (Public org logos & invitations moved to Modules/Workspace/routes/api.php)
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/public/cms', [PublicCmsController::class, 'pages']);
