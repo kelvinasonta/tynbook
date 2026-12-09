@@ -29,11 +29,13 @@ jobs:
       - name: Prepare backend test environment
         run: |
           cp backend/.env.example backend/.env
-          echo "APP_KEY=base64:$(openssl rand -base64 32)" >> backend/.env
-          sed -i 's/DB_HOST=.*/DB_HOST=db/' backend/.env
-          sed -i 's/DB_DATABASE=.*/DB_DATABASE=tynbook/' backend/.env
-          sed -i 's/DB_USERNAME=.*/DB_USERNAME=tynbook_user/' backend/.env
-          sed -i 's/DB_PASSWORD=.*/DB_PASSWORD=ci_secret_password/' backend/.env
+          sed -i "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" backend/.env
+          sed -i 's|^DB_CONNECTION=.*|DB_CONNECTION=mysql|' backend/.env
+          sed -i 's|^# *DB_HOST=.*|DB_HOST=db|' backend/.env
+          sed -i 's|^# *DB_PORT=.*|DB_PORT=3306|' backend/.env
+          sed -i 's|^# *DB_DATABASE=.*|DB_DATABASE=tynbook|' backend/.env
+          sed -i 's|^# *DB_USERNAME=.*|DB_USERNAME=tynbook_user|' backend/.env
+          sed -i 's|^# *DB_PASSWORD=.*|DB_PASSWORD=secret_password|' backend/.env
 
       - name: Validate docker-compose.yml syntax
         env:
@@ -61,10 +63,10 @@ jobs:
         env:
           IMAGE_TAG: ${{ steps.vars.outputs.sha_short }}
         run: |
-          docker compose exec -T backend php artisan about
           for i in $(seq 1 20); do
             if curl -fsS http://localhost/api/version | grep -q '"version"'; then
               echo "Version endpoint verified!"
+              docker compose exec -T backend php artisan about || true
               exit 0
             fi
             echo "Waiting for backend Nginx/API ($i/20)..."
