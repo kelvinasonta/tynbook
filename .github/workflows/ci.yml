@@ -1,0 +1,139 @@
+name: CI/CD - Build, Tag, Push & Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - staging
+  pull_request:
+    branches:
+      - main
+
+env:
+  BACKEND_IMAGE: kelvo4799/tynbook-backend
+  FRONTEND_IMAGE: kelvo4799/tynbook-frontend
+
+jobs:
+  test-and-verify:
+    name: Build & Verify Stack
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set short commit SHA
+        id: vars
+        run: echo "sha_short=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
+
+      - name: Prepare backend test environment
+        run: |
+          cp backend/.env.example backend/.env
+          echo "APP_KEY=base64:$(openssl rand -base64 32)" >> backend/.env
+          sed -i 's/DB_HOST=.*/DB_HOST=db/' backend/.env
+          sed -i 's/DB_DATABASE=.*/DB_DATABASE=tynbook/' backend/.env
+          sed -i 's/DB_USERNAME=.*/DB_USERNAME=tynbook_user/' backend/.env
+          sed -i 's/DB_PASSWORD=.*/DB_PASSWORD=ci_secret_password/' backend/.env
+
+      - name: Validate docker-compose.yml syntax
+        env:
+          IMAGE_TAG: ${{ steps.vars.outputs.sha_short }}
+        run: docker compose config --quiet
+
+      - name: Build Docker images
+        env:
+          IMAGE_TAG: ${{ steps.vars.outputs.sha_short }}
+        run: docker compose build
+
+      - name: Start containers and wait for health checks
+        env:
+          IMAGE_TAG: ${{ steps.vars.outputs.sha_short }}
+        run: docker compose up -d --wait
+
+      - name: Verify Frontend and /api reverse proxy
+        run: |
+          curl -f -I http://localhost
+          status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/api)
+          echo "API HTTP status: $status"
+          test "$status" -ne 502
+
+      - name: Run Laravel test suite
+        run: docker compose exec -T backend php artisan test
+
+      - name: Tear down test containers
+        if: always()
+        env:
+          IMAGE_TAG: ${{ steps.vars.outputs.sha_short }}
+        run: docker compose down -v
+
+  push-and-deploy:
+    name: Push Tagged Images & Deploy to VM
+    needs: test-and-verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Generate version tags
+        id: tags
+        run: |
+          echo "sha_short=${GITHUB_SHA::7}" >> $GITHUB_OUTPUT
+          echo "release_tag=v1.0.${{ github.run_number }}" >> $GITHUB_OUTPUT
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push Backend image (versioned tags only)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:${{ steps.tags.outputs.sha_short }}
+            ${{ env.BACKEND_IMAGE }}:${{ steps.tags.outputs.release_tag }}
+
+      - name: Build and push Frontend image (versioned tags only)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:${{ steps.tags.outputs.sha_short }}
+            ${{ env.FRONTEND_IMAGE }}:${{ steps.tags.outputs.release_tag }}
+
+      - name: Configure SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VM_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.VM_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Copy updated docker-compose.yml to VM
+        run: |
+          scp -i ~/.ssh/deploy_key docker-compose.yml "${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}:/opt/tynbook/docker-compose.yml"
+
+      - name: Deploy new image tag on VM via SSH
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.VM_USER }}@${{ secrets.VM_HOST }}" << 'EOF'
+            set -e
+            cd /opt/tynbook
+            if grep -q '^IMAGE_TAG=' .env; then
+              sed -i 's/^IMAGE_TAG=.*/IMAGE_TAG=${{ steps.tags.outputs.sha_short }}/' .env
+            else
+              echo 'IMAGE_TAG=${{ steps.tags.outputs.sha_short }}' >> .env
+            fi
+            docker compose pull
+            docker compose up -d
+            docker image prune -f
+            docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
+          EOF

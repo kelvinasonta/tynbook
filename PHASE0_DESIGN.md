@@ -45,3 +45,32 @@ All three containers attach to a single user-defined bridge network (`app-networ
 * **Multi-Stage Frontend Build:** Compiling React in `node:20-alpine` and copying only the static `dist/` bundle into `nginx:1.27-alpine` keeps the final runtime image lightweight and removes Node.js from production.
 * **Single-Domain Reverse Proxy:** Routing both `/` and `/api` through the Frontend Nginx container eliminates Cross-Origin Resource Sharing (CORS) complexity and avoids adding a fourth proxy container.
 * **Combined Nginx + PHP-FPM in Backend:** Running Nginx and PHP-FPM inside the Backend container allows standard HTTP proxying (`http://backend:80`) from Frontend Nginx without exposing FastCGI directly across containers.
+
+
+
+# Phase 0: System Architecture & Container Design
+
+## 1. System Overview & Tier Boundaries (Section 2.1)
+This application follows a **three-tier, containerized architecture** orchestrated via Docker Compose. All services run in isolated containers on a private bridge network (`app-network`), with a single public entry point handling both static frontend delivery and API reverse proxying.
+
+```text
+Internet (Port 80)
+       │
+       ▼
+┌─────────────────────────────────────────────────────────┐
+│  tynbook-frontend (nginx:1.27-alpine)                   │
+│  • Serves compiled React SPA (/)                        │
+│  • Reverse-proxies /api/* internally                    │
+└──────────────────────────┬──────────────────────────────┘
+                           │ Docker internal DNS (app-network)
+                           ▼
+┌─────────────────────────────────────────────────────────┐
+│  tynbook-backend (php:8.5-fpm-alpine + internal Nginx)  │
+│  • Executes Laravel API logic, queues & migrations      │
+└──────────────────────────┬──────────────────────────────┘
+                           │ Internal network (port 3306)
+                           ▼
+┌─────────────────────────────────────────────────────────┐
+│  tynbook-db (mysql:8.0 + named volume mysql_data)       │
+│  • Isolated relational storage (not exposed to host)    │
+└─────────────────────────────────────────────────────────┘

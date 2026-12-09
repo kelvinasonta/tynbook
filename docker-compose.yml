@@ -1,7 +1,7 @@
 services:
   db:
     image: mysql:8.0
-    container_name: database
+    container_name: tynbook-db
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:-tynbook}
@@ -10,20 +10,26 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_secret_password}
     volumes:
       - mysql_data:/var/lib/mysql
-    networks:
-      - tynbook-network
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 5
       start_period: 15s
+    networks:
+      - app-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   backend:
+    image: kelvo4799/tynbook-backend:${IMAGE_TAG:?IMAGE_TAG is required}
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: backend
+    container_name: tynbook-backend
     restart: unless-stopped
     env_file:
       - ./backend/.env
@@ -35,24 +41,35 @@ services:
       db:
         condition: service_healthy
     networks:
-      - tynbook-network
+      - app-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   frontend:
+    image: kelvo4799/tynbook-frontend:${IMAGE_TAG:?IMAGE_TAG is required}
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: frontend
+    container_name: tynbook-frontend
     restart: unless-stopped
     ports:
       - "80:80"
     depends_on:
       - backend
     networks:
-      - tynbook-network
+      - app-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   mysql_data:
 
 networks:
-  tynbook-network:
+  app-network:
     driver: bridge
