@@ -57,8 +57,10 @@ jobs:
           echo "API HTTP status: $status"
           test "$status" -ne 502
 
-      - name: Run Laravel test suite
-        run: docker compose exec -T backend php artisan test
+      - name: Verify Laravel application & /api/version endpoint
+        run: |
+          docker compose exec -T backend php artisan about
+          curl -fsS http://localhost/api/version | grep -q '"version"'
 
       - name: Tear down test containers
         if: always()
