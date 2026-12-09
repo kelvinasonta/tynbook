@@ -58,6 +58,8 @@ jobs:
           test "$status" -ne 502
 
       - name: Verify Laravel application & /api/version endpoint
+        env:
+          IMAGE_TAG: ${{ steps.vars.outputs.sha_short }}
         run: |
           docker compose exec -T backend php artisan about
           for i in $(seq 1 20); do
